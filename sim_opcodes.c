@@ -50,7 +50,7 @@ void change_zflag (uint8_t val)
 // Many instructions set N and Z flag by value.
 // N is set the MSB of result,
 // Z is set by whether the result is zero
-void change_nzflag (uint8_t val)
+void change_nzflag (uint8_t val, BOOL sixteen)
 {
     change_zflag(val);
 
@@ -61,6 +61,30 @@ void change_nzflag (uint8_t val)
     }
 }
 
+void change_vflag (uint16_t in1, uint16_t in2, uint16_t res, BOOL sixteen)
+{
+    BOOL n1, n2;    // Sign flags of two inputs operands
+    BOOL res1;      // Sign flag from result
+    uint16_t sign_mask;
+
+    if (sixteen) {
+        sign_mask = 0x8000;
+    } else {
+        sign_mask = 0x80;
+    }
+    n1 = ((in1 & sign_mask) == 1);  // sign bit for in1
+    n2 = ((in2 & sign_mask) == 1);  // sign bit for in2
+    res1 = ((res & sign_mask) == 1);    // sign bit for result
+    if ((n1 == n2) && (res1 != n1)) {
+        set_flag(V_FLAG);
+    } else {
+        clr_flag(V_FLAG);
+    }
+}
+
+
+
+
 static void push8 (uint8_t val)
 {
     uint16_t sp;
@@ -70,13 +94,13 @@ static void push8 (uint8_t val)
     cpu.reg.S = (--sp & 0xFF);
 }
 
-#if 0
+
 static void push16 (uint16_t val)
 {
     push8((val >> 8) & 0xFF);
     push8(val & 0xFF);
 }
-#endif
+
 
 uint8_t pop8 (void)
 {
@@ -160,7 +184,7 @@ void dex (void)
 
     temp = cpu.reg.X - 1;
     cpu.reg.X = temp;
-    change_nzflag(temp);
+    change_nzflag(temp, FALSE);
 }
 
 void dey (void)
@@ -169,7 +193,7 @@ void dey (void)
 
     temp = cpu.reg.Y - 1;
     cpu.reg.Y = temp;
-    change_nzflag(temp);
+    change_nzflag(temp, FALSE);
 }
 
 
@@ -179,7 +203,7 @@ void inx (void)
 
     temp = cpu.reg.X + 1;
     cpu.reg.X = temp;
-    change_nzflag(temp);
+    change_nzflag(temp, FALSE);
 }
 
 void iny (void)
@@ -188,22 +212,22 @@ void iny (void)
 
     temp = cpu.reg.Y + 1;
     cpu.reg.Y = temp;
-    change_nzflag(temp);
+    change_nzflag(temp, FALSE);
 }
 
 void phb (void)
 {
-    // push8(cpu_state.DBR);
+    // push8(cpu.reg.DBR);
 }
 
 void phk (void)
 {
-    // push8(cpu_state.PBR);
+    // push8(cpu.reg.PBR);
 }
 
 void phd (void)
 {
-    // push16(cpu_state.DPR);
+    // push16(cpu.reg.DPR);
 }
 
 void php (void)
@@ -230,7 +254,7 @@ void pla (void)
 
     vb = pop8();
     cpu.reg.A = vb;
-    change_nzflag(vb);
+    change_nzflag(vb, FALSE);
 }
 
 void plb (void)
@@ -268,7 +292,7 @@ void tax (void)
 
     temp = cpu.reg.A;
     cpu.reg.X = temp;
-    change_nzflag(temp);
+    change_nzflag(temp, FALSE);
 }
 
 void tay (void)
@@ -277,7 +301,7 @@ void tay (void)
 
     temp = cpu.reg.A;
     cpu.reg.Y = temp;
-    change_nzflag(temp);
+    change_nzflag(temp, FALSE);
 }
 
 void txa (void)
@@ -286,7 +310,7 @@ void txa (void)
 
     temp = cpu.reg.X;
     cpu.reg.A = temp;
-    change_nzflag(temp);
+    change_nzflag(temp, FALSE);
 }
 
 void tya (void)
@@ -295,7 +319,7 @@ void tya (void)
 
     temp = cpu.reg.Y;
     cpu.reg.A = temp;
-    change_nzflag(temp);
+    change_nzflag(temp, FALSE);
 }
 
 void tcd (void)
@@ -320,7 +344,7 @@ void tsx (void)
 
     temp = cpu.reg.S;
     cpu.reg.X = temp;
-    change_nzflag(temp);
+    change_nzflag(temp, FALSE);
 }
 
 void txs (void)
@@ -338,61 +362,62 @@ void tyx (void)
 {
 }
 
-
-#if 0
+// Change access methods
 void bcs (void)
 {
     if (get_flag(C_FLAG)) {
-        put_PC(get_EA());
+        cpu.reg.PC = get_EA();
     }
 }
 
 void bcc (void)
 {
+    uint16_t temp;
     if (get_flag(C_FLAG) == 0) {
-        put_PC(get_EA());
+        temp = get_EA();
+        cpu.reg.PC = get_EA();
     }
 }
 
 void bne (void)
 {
     if (get_flag(Z_FLAG) == 0) {
-        put_PC(get_EA());
+        cpu.reg.PC = get_EA();
     }
 }
 
 void beq (void)
 {
     if (get_flag(Z_FLAG)) {
-        put_PC(get_EA());
+        cpu.reg.PC = get_EA();
     }
 }
 
 void bmi (void)
 {
     if (get_flag(N_FLAG)) {
-        put_PC(get_EA());
+        cpu.reg.PC = get_EA();
     }
 }
 
 void bpl (void)
 {
     if (get_flag(N_FLAG) == 0) {
-        put_PC(get_EA());
+        cpu.reg.PC = get_EA();
     }
 }
 
 void bvs (void)
 {
     if (get_flag(V_FLAG)) {
-        put_PC(get_EA());
+        cpu.reg.PC = get_EA();
     }
 }
 
 void bvc (void)
 {
     if (get_flag(V_FLAG) == 0) {
-        put_PC(get_EA());
+        cpu.reg.PC = get_EA();
     }
 }
 
@@ -408,20 +433,19 @@ void brak (void)
     uint8_t lsb, msb;
 
     printf("\nBRK - STOPPING!\n");
-    if (IS_EMU(
-        push16(cpu_state.SP + 2);
-        push8(cpu_state.flags | B_FLAG); // 65x02 doesn't set B flag, ONLY on stack copy!
-        SET_FLAG(I_FLAG);
-        lsb = cpu_read(0xFFFE);
-        msb = cpu_read(0xFFFF);
-        cpu_state.PC = (msb << 8) | lsb;
-    }
+    push16((cpu.reg.S | 0x100) + 2);
+    push8(cpu.reg.P | B_FLAG); // 65x02 doesn't set B flag, ONLY on stack copy!
+    set_flag(I_FLAG);
+    lsb = cpu_read(0xFFFE);
+    msb = cpu_read(0xFFFF);
+    cpu.reg.PC = (msb << 8) | lsb;
+    cpu.meta.running = FALSE;
 }
 
 void unimp (void)
 {
-    printf("\nUnimplemented op-code %02X: aborting\n", get_ir_opcode());
-    cpu_dynamic_metadata.running = FALSE;
+    printf("\nUnimplemented op-code %02X: aborting\n", cpu.meta.ir[0]);
+    cpu.meta.running = FALSE;
 }
 
 void xce (void)
@@ -431,19 +455,19 @@ void xce (void)
 // Branches and Jumps
 void bra (void)
 {
-    cpu_state.PC = get_EA();
+    cpu.reg.PC = get_EA();
 }
 
 void brl (void)
 {
-    cpu_state.PC = get_EA();
+    cpu.reg.PC = get_EA();
 }
 
 
 
 void jmp (void)
 {
-    cpu_state.PC = get_EA() - 3;
+    cpu.reg.PC = get_EA() - 3;
 }
 
 void jsr (void)
@@ -452,9 +476,9 @@ void jsr (void)
     uint16_t ra;
 
     target = get_EA() - 3;  //
-    ra = cpu_state.PC + 1; // 6502 family writes RA-1 to stack
+    ra = cpu.reg.PC + 1; // 6502 family writes RA-1 to stack
     push16(ra);
-    cpu_state.PC = target;
+    cpu.reg.PC = target;
 }
 
 void jsl (void)
@@ -466,7 +490,7 @@ void rts (void)
     uint16_t ra;
 
     ra = pop16() + 1;   // Increment ra to point to next instruction
-    cpu_state.PC = ra;
+    cpu.reg.PC = ra;
 }
 
 void rti (void)
@@ -477,8 +501,8 @@ void rti (void)
     ra = pop16() + 1;   // Increment ra to point to next instruction
     flags = pop8();
     // FIXME: must handle PBR from context.  Clean up CPU context first
-    cpu_state.flags = flags;
-    cpu_state.PC = ra;
+    cpu.reg.P = flags;
+    cpu.reg.PC = ra;
 }
 
 void rtl (void)
@@ -492,399 +516,242 @@ void jml (void)
 
 
 
-void set_compare_borrow (cpu_context_t *cpu, uint32_t diff, BOOL sixteen)
+void set_compare_borrow (uint32_t diff, uint8_t sixteen)
 {
     if (sixteen) {
         if (diff > 0xFFFF) {
-            clr_flag(cpu, C_FLAG);   // A - M caused a borrow!
+            clr_flag(C_FLAG);   // A - M caused a borrow!
         } else {
-            set_flag(cpu, C_FLAG);   // A - M resulted in no borrow
+            set_flag(C_FLAG);   // A - M resulted in no borrow
         }
     } else {
         if (diff > 0xFF) {
-            clr_flag(cpu, C_FLAG);   // A - M caused borrow!
+            clr_flag(C_FLAG);   // A - M caused borrow!
         } else {
-            set_flag(cpu, C_FLAG);   // A - M no borrow
+            set_flag(C_FLAG);   // A - M no borrow
         }
     }
 }
 
 void cpx (void)
 {
-    uint16_t reg;
-    uint16_t op;
     uint32_t diff;
     uint8_t reg_l;
     uint8_t op_l;
 
-    if (GET_XSIZE() == 0) {
-        // 16 bit compare
-        reg = cpu_state.X;
-        load_temp16();
-        op = cpu_dynamic_metadata.TEMP;
-        diff = reg - op;
-        set_compare_borrow(diff, TRUE);
-        change_nzflag(diff, TRUE);
-    } else {
-        // 8 bit compare
-        reg_l = cpu_state.X & 0xFF;
-        load_temp8();
-        op_l = cpu_dynamic_metadata.TEMP & 0xFF;
-        diff = reg_l - op_l;
-        set_compare_borrow(diff, FALSE);
-        change_nzflag(diff & 0xFF, FALSE);
-    }
+    // 8 bit compare
+    reg_l = cpu.reg.X & 0xFF;
+    load_temp8();
+    op_l = cpu.meta.TEMP & 0xFF;
+    diff = reg_l - op_l;
+    set_compare_borrow(diff, FALSE);
+    change_nzflag(diff & 0xFF, FALSE);
 }
 
 void cpy (void)
 {
-    uint16_t reg;
-    uint16_t op;
     uint32_t diff;
     uint8_t reg_l;
     uint8_t op_l;
 
-
-    if (GET_XSIZE() == 0) {
-        // 16 bit compare
-        reg = cpu_state.Y;
-        load_temp16();
-        op = cpu_dynamic_metadata.TEMP;
-        diff = reg - op;
-        set_compare_borrow(diff, TRUE);
-        change_nzflag(diff, TRUE);
-    } else {
-        // 8 bit compare
-        reg_l = cpu_state.Y & 0xFF;
-        load_temp8();
-        op_l = cpu_dynamic_metadata.TEMP & 0xFF;
-        diff = reg_l - op_l;
-        set_compare_borrow(diff, FALSE);
-        change_nzflag(diff & 0xFF, FALSE);
-    }
+    // 8 bit compare
+    reg_l = cpu.reg.Y & 0xFF;
+    load_temp8();
+    op_l = cpu.meta.TEMP & 0xFF;
+    diff = reg_l - op_l;
+    set_compare_borrow(diff, FALSE);
+    change_nzflag(diff & 0xFF, FALSE);
 }
 
 void cmp (void)
 {
-    uint16_t reg;
-    uint16_t op;
     uint32_t diff;
     uint8_t reg_l;
     uint8_t op_l;
 
-    if (GET_XSIZE() == 0) {
-        // 16 bit compare
-        reg = cpu_state.A.C;
-        load_temp16();
-        op = cpu_dynamic_metadata.TEMP;
-        diff = reg - op;
-        set_compare_borrow(diff, TRUE);
-        change_nzflag(diff, TRUE);
-    } else {
-        // 8 bit compare
-        reg_l = cpu_state.A.AL & 0xFF;
-        load_temp8();
-        op_l = cpu_dynamic_metadata.TEMP & 0xFF;
-        diff = reg_l - op_l;
-        set_compare_borrow(diff, FALSE);
-        change_nzflag(diff & 0xFF, FALSE);
-    }
+    // 8 bit compare
+    reg_l = cpu.reg.A & 0xFF;
+    load_temp8();
+    op_l = cpu.meta.TEMP & 0xFF;
+    diff = reg_l - op_l;
+    set_compare_borrow(diff, FALSE);
+    change_nzflag(diff & 0xFF, FALSE);
 }
 
 void xba (void)
 {
     uint8_t temp;
 
-    temp = cpu_state.A.B;
-    cpu_state.A.B = cpu_state.A.AL;
-    cpu_state.A.AL = temp;
+    temp = cpu.reg.B;
+    cpu.reg.B = cpu.reg.A;
+    cpu.reg.A = temp;
     change_nzflag(temp, FALSE);
 }
 
 void lda (void)
 {
-    if (GET_MSIZE() == 0) {
-        load_temp16();
-        cpu_state.A.C = cpu_dynamic_metadata.TEMP;
-        change_nzflag(cpu_state.A.C, TRUE);
-    } else {
-        load_temp8();
-        cpu_state.A.AL = cpu_dynamic_metadata.TEMP & 0xFF;
-        change_nzflag(cpu_state.A.AL, FALSE);
-    }
-
+    load_temp8();
+    cpu.reg.A = cpu.meta.TEMP & 0xFF;
+    change_nzflag(cpu.reg.A, FALSE);
 }
 
 void ldx (void)
 {
-    if (GET_XSIZE() == 0) {
-        load_temp16();
-        cpu_state.X = cpu_dynamic_metadata.TEMP;
-        change_nzflag(cpu_state.X, TRUE);
-    } else {
-        load_temp8();
-        cpu_state.X = cpu_dynamic_metadata.TEMP & 0xFF;
-        change_nzflag(cpu_state.X, FALSE);
-    }
+    load_temp8();
+    cpu.reg.X = cpu.meta.TEMP & 0xFF;
+    change_nzflag(cpu.reg.X, FALSE);
+
 }
 
 void ldy (void)
 {
-    if (GET_XSIZE() == 0) {
-        load_temp16();
-        cpu_state.Y = cpu_dynamic_metadata.TEMP;
-        change_nzflag(cpu_state.Y, TRUE);
-    } else {
-        load_temp8();
-        cpu_state.Y = (cpu_dynamic_metadata.TEMP & 0xFF);
-        change_nzflag(cpu_state.Y, FALSE);
-    }
+    load_temp8();
+    cpu.reg.Y = (cpu.meta.TEMP & 0xFF);
+    change_nzflag(cpu.reg.Y, FALSE);
 }
 
 void tsb (void)
 {
-    uint16_t v;
     uint8_t v_l;
 
-    if (GET_MSIZE() == 0) {
-        load_temp16();
-        v = cpu_dynamic_metadata.TEMP;
-        v |= cpu_state.A.C;
-        cpu_dynamic_metadata.TEMP = v;
-        store_temp16();
-        v = v & cpu_state.A.C;
-        change_zflag(v);
-    } else {
-        load_temp8();
-        v_l = cpu_dynamic_metadata.TEMP & 0xFF;
-        v_l |= cpu_state.A.AL;
-        cpu_dynamic_metadata.TEMP = v_l;
-        store_temp8();
-        v_l = v_l & cpu_state.A.AL;
-        change_zflag(v_l);
-    }
+    load_temp8();
+    v_l = cpu.meta.TEMP & 0xFF;
+    v_l |= cpu.reg.A;
+    cpu.meta.TEMP = v_l;
+    store_temp8();
+    v_l = v_l & cpu.reg.A;
+    change_zflag(v_l);
 }
 
 void trb (void)
 {
-    uint16_t v;
     uint8_t v_l;
 
-    if (GET_MSIZE() == 0) {
-        load_temp16();
-        v = cpu_dynamic_metadata.TEMP;
-        v &= ~cpu_state.A.C;
-        cpu_dynamic_metadata.TEMP = v;
-        store_temp16();
-        v = v & cpu_state.A.C;
-        change_zflag(v);
-    } else {
-        load_temp8();
-        v_l = cpu_dynamic_metadata.TEMP & 0xFF;
-        v_l &= (~cpu_state.A.AL) & 0xFF;
-        cpu_dynamic_metadata.TEMP = v_l;
-        store_temp8();
-        v_l = v_l & cpu_state.A.AL;
-        change_zflag(v_l);
-    }
+    load_temp8();
+    v_l = cpu.meta.TEMP & 0xFF;
+    v_l &= (~cpu.reg.A) & 0xFF;
+    cpu.meta.TEMP = v_l;
+    store_temp8();
+    v_l = v_l & cpu.reg.A;
+    change_zflag(v_l);
+
 }
 
 void sta (void)
 {
-    if (GET_MSIZE() == 0) {
-        cpu_dynamic_metadata.TEMP = cpu_state.A.C;
-        store_temp16();
-    } else {
-        cpu_dynamic_metadata.TEMP = (cpu_state.A.AL & 0xFF);
-        store_temp8();
-    }
+    cpu.meta.TEMP = (cpu.reg.A & 0xFF);
+    store_temp8();
+
 }
 
 void stz (void)
 {
-    if (GET_MSIZE() == 0) {
-        cpu_dynamic_metadata.TEMP = (uint16_t) 0;
-        store_temp16();
-    } else {
-        cpu_dynamic_metadata.TEMP = (uint8_t) 0;
-        store_temp8();
-    }
+    cpu.meta.TEMP = (uint8_t) 0;
+    store_temp8();
 }
 
 void stx (void)
 {
-    if (GET_XSIZE() == 0) {
-        cpu_dynamic_metadata.TEMP = cpu_state.X;
-        store_temp16();
-    } else {
-        cpu_dynamic_metadata.TEMP = (cpu_state.X & 0xFF);
-        store_temp8();
-    }
+    cpu.meta.TEMP = (cpu.reg.X & 0xFF);
+    store_temp8();
 }
 
 void sty (void)
 {
-    if (GET_XSIZE() == 0) {
-        cpu_dynamic_metadata.TEMP = cpu_state.Y;
-        store_temp16();
-    } else {
-        cpu_dynamic_metadata.TEMP = (cpu_state.Y & 0xFF);
-        store_temp8();
-    }
+    cpu.meta.TEMP = (cpu.reg.Y & 0xFF);
+    store_temp8();
 }
 
 
 void anl (void)
 {
-    uint16_t v1;
-    uint16_t v2;
-    uint16_t res;
     uint8_t v1_l;
     uint8_t v2_l;
     uint8_t res_l;
 
+    // 8 bits
+    v1_l = cpu.reg.A;
+    load_temp8();   // Note: could be immediate data
+    v2_l = cpu.meta.TEMP & 0xFF;
+    res_l = v1_l & v2_l;
+    cpu.reg.A = res_l;
+    change_nzflag(res_l, FALSE);
 
-    if (GET_MSIZE() == 0) {
-        // 16 bit
-        v1 = cpu_state.A.C;
-        load_temp16();  // Note: could be immediate data
-        v2 = cpu_dynamic_metadata.TEMP;
-        res = v1 & v2;
-        cpu_state.A.C = res;
-        change_nzflag(res, TRUE);
-    } else {
-        // 8 bits
-        v1_l = cpu_state.A.AL;
-        load_temp8();   // Note: could be immediate data
-        v2_l = cpu_dynamic_metadata.TEMP & 0xFF;
-        res_l = v1_l & v2_l;
-        cpu_state.A.AL = res_l;
-        change_nzflag(res_l, FALSE);
-    }
 }
 
 // Set N to MSB, V to next-to-MSB, for BIT instruction
-static void bit_nv(cpu_context_t *cpu, uint16_t v)
+static void bit_nv(uint16_t v, BOOL sixteen)
 {
     if ((v & 0x80) == 0) {
-        clr_flag(cpu, N_FLAG);
+        clr_flag(N_FLAG);
     } else {
-        set_flag(cpu, N_FLAG);
+        set_flag(N_FLAG);
     }
 
     if ((v & 0x40) == 0) {
-        clr_flag(cpu, V_FLAG);
+        clr_flag(V_FLAG);
     } else {
-        set_flag(cpu, V_FLAG);
+        set_flag(V_FLAG);
     }
 }
 
 void bit (void)
 {
-    uint16_t v1;
-    uint16_t v2;
-    uint16_t res;
     uint8_t v1_l;
     uint8_t v2_l;
     uint8_t res_l;
 
     // Note: immmediate mode special case:  Use A instead of memory
     // read by load_temp() to set flags N&V
-    if (GET_MSIZE() == 0) {
-        // 16 bit
-        v1 = cpu_state.A.C;
-        load_temp16();  // Note: could be immediate data
-        v2 = cpu_dynamic_metadata.TEMP;
-        if (get_ir_addr_mode() != OP_IMM) {
-            bit_nv(v2, TRUE);
-        } else {
-            bit_nv(v1, TRUE);   // Immediate mode special use: use A not operand
-        }
-        res = v1 & v2;
-        cpu_state.A.C = res;
-        if (res == 0) {
-            SET_FLAG(Z_FLAG);
-        } else {
-            CLR_FLAG(Z_FLAG);
-        }
+
+    // 8 bits
+    v1_l = cpu.reg.A;
+    // v1 (ACC) for BIT #imm
+    load_temp8();   // Note: could be immediate data
+    v2_l = cpu.meta.TEMP & 0xFF;
+    if (get_addr_mode() != OP_IMM) {
+        bit_nv(v2_l, FALSE);
     } else {
-        // 8 bits
-        v1_l = cpu_state.A.AL;
-        // v1 (ACC) for BIT #imm
-        load_temp8();   // Note: could be immediate data
-        v2_l = cpu_dynamic_metadata.TEMP & 0xFF;
-        if (get_ir_addr_mode() != OP_IMM) {
-            bit_nv(v2_l, FALSE);
-        } else {
-            bit_nv(v1_l, FALSE);    // Immediate mode special use: use A not operand
-        }
-        res_l = v1_l & v2_l;
-        cpu_state.A.AL = res_l;
-        if (res_l == 0) {
-            SET_FLAG(Z_FLAG);
-        } else {
-            CLR_FLAG(Z_FLAG);
-        }
+        bit_nv(v1_l, FALSE);    // Immediate mode special use: use A not operand
+    }
+    res_l = v1_l & v2_l;
+    cpu.reg.A = res_l;
+    if (res_l == 0) {
+        set_flag(Z_FLAG);
+    } else {
+        clr_flag(Z_FLAG);
     }
 }
 
 
 void eor (void)
 {
-    uint16_t v1;
-    uint16_t v2;
-    uint16_t res;
     uint8_t v1_l;
     uint8_t v2_l;
     uint8_t res_l;
 
-
-    if (GET_MSIZE() == 0) {
-        // 16 bit
-        v1 = cpu_state.A.C;
-        load_temp16();  // Note: could be immediate data
-        v2 = cpu_dynamic_metadata.TEMP;
-        res = v1 ^ v2;
-        cpu_state.A.C = res;
-        change_nzflag(res, TRUE);
-    } else {
-        // 8 bits
-        v1_l = cpu_state.A.AL;
-        load_temp8();   // Note: could be immediate data
-        v2_l = cpu_dynamic_metadata.TEMP & 0xFF;
-        res_l = v1_l ^ v2_l;
-        cpu_state.A.AL = res_l;
-        change_nzflag(res_l, FALSE);
-    }
+    // 8 bits
+    v1_l = cpu.reg.A;
+    load_temp8();   // Note: could be immediate data
+    v2_l = cpu.meta.TEMP & 0xFF;
+    res_l = v1_l ^ v2_l;
+    cpu.reg.A = res_l;
+    change_nzflag(res_l, FALSE);
 }
 
 void ora (void)
 {
-    uint16_t v1;
-    uint16_t v2;
-    uint16_t res;
     uint8_t v1_l;
     uint8_t v2_l;
     uint8_t res_l;
 
-
-    if (GET_MSIZE() == 0) {
-        // 16 bit
-        v1 = cpu_state.A.C;
-        load_temp16();  // Note: could be immediate data
-        v2 = cpu_dynamic_metadata.TEMP;
-        res = v1 ^ v2;
-        cpu_state.A.C = res;
-        change_nzflag(res, TRUE);
-    } else {
-        // 8 bits
-        v1_l = cpu_state.A.AL;
-        load_temp8();   // Note: could be immediate data
-        v2_l = cpu_dynamic_metadata.TEMP & 0xFF;
-        res_l = v1_l ^ v2_l;
-        cpu_state.A.AL = res_l;
-        change_nzflag(res_l, FALSE);
-    }
+    // 8 bits
+    v1_l = cpu.reg.A;
+    load_temp8();   // Note: could be immediate data
+    v2_l = cpu.meta.TEMP & 0xFF;
+    res_l = v1_l ^ v2_l;
+    cpu.reg.A = res_l;
+    change_nzflag(res_l, FALSE);
 }
 
 
@@ -926,9 +793,9 @@ uint8_t bcd_add8 (uint8_t x, uint8_t y, uint8_t c_in)
         sum = (sum << 4) | result[i-1];
     }
     if (c_in) {
-        SET_FLAG(C_FLAG);
+        set_flag(C_FLAG);
     } else {
-        CLR_FLAG(C_FLAG);
+        clr_flag(C_FLAG);
     }
     return sum;
 }
@@ -956,9 +823,9 @@ uint16_t bcd_add16 (uint8_t x, uint8_t y, uint8_t c_in)
         sum = (sum << 4) | result[i-1];
     }
     if (c_in) {
-        SET_FLAG(C_FLAG);
+        set_flag(C_FLAG);
     } else {
-        CLR_FLAG(C_FLAG);
+        clr_flag(C_FLAG);
     }
     return sum;
 }
@@ -1001,9 +868,9 @@ uint8_t bcd_sub8 (uint8_t x, uint8_t y, uint8_t c_in)
         sum = (sum << 4) | result[i-1];
     }
     if (c_in) {
-        CLR_FLAG(C_FLAG);
+        clr_flag(C_FLAG);
     } else {
-        SET_FLAG(C_FLAG);
+        set_flag(C_FLAG);
     }
     return sum;
 }
@@ -1031,9 +898,9 @@ uint8_t bcd_sub16 (uint8_t x, uint8_t y, uint8_t c_in)
         sum = (sum << 4) | result[i-1];
     }
     if (c_in) {
-        CLR_FLAG(C_FLAG);
+        clr_flag(C_FLAG);
     } else {
-        SET_FLAG(C_FLAG);
+        set_flag(C_FLAG);
     }
     return sum;
 }
@@ -1045,28 +912,28 @@ void adc (void)
     uint16_t v2;
     uint8_t c_in;
 
-    if (GET_FLAG(C_FLAG)) {
+    if (get_flag(C_FLAG)) {
         c_in = 1;
     } else {
         c_in = 0;
     }
 
     // 8 bits
-    v1 = cpu.A;
+    v1 = cpu.reg.A;
     load_temp8();
-    v2 = cpu_dynamic_metadata.TEMP & 0xFF;
-    if (GET_FLAG(D_FLAG)) {
+    v2 = cpu.meta.TEMP & 0xFF;
+    if (get_flag(D_FLAG)) {
         sum = bcd_add8(v1, v2, c_in);
     } else {
         sum = v1 + v2 + c_in;
         if (sum > 0xFF) {
-            SET_FLAG(C_FLAG);
+            set_flag(C_FLAG);
         } else {
-            CLR_FLAG(C_FLAG);
+            clr_flag(C_FLAG);
         }
     }
     sum &= 0xFF;
-    cpu_state.A.AL = sum;
+    cpu.reg.A = sum;
     change_nzflag(sum, FALSE);
     change_vflag(v1, v2, sum, FALSE);
 }
@@ -1078,162 +945,142 @@ void sbc (void)
     uint16_t v2;
     uint8_t borrow_in = 0;
 
-    borrow_in = (GET_FLAG(C_FLAG) == 0);
-    if (GET_MSIZE() == 0) {
-        // 16 bit add
-        v1 = cpu_state.A.C;
-        load_temp16();
-        v2 = cpu_dynamic_metadata.TEMP;
-        if (GET_FLAG(D_FLAG)) {
-            sum = bcd_sub16(v1, v2, borrow_in);
-        } else {
-            sum = v1 - v2 - borrow_in;
-            if (sum > 0xFFFF) {
-                CLR_FLAG(C_FLAG);   // > 2^16 means borrow occurred
-            } else {
-                SET_FLAG(C_FLAG);
-            }
-        }
-        sum &= 0xFFFF;
-        cpu_state.A.C = sum;
-        change_nzflag(sum, TRUE);
-        change_vflag(v1, v2, sum, TRUE);
+    borrow_in = (get_flag(C_FLAG) == 0);
+
+    // 8 bits
+    v1 = cpu.reg.A;
+    load_temp8();
+    v2 = cpu.meta.TEMP & 0xFF;
+    if (get_flag(D_FLAG)) {
+        sum = bcd_sub8(v1, v2, borrow_in);
     } else {
-        // 8 bits
-        v1 = cpu_state.A.AL;
-        load_temp8();
-        v2 = cpu_dynamic_metadata.TEMP & 0xFF;
-        if (GET_FLAG(D_FLAG)) {
-            sum = bcd_sub8(v1, v2, borrow_in);
+        sum = v1 - v2 - borrow_in;
+        if (sum > 0xFF) {
+            clr_flag(C_FLAG);   // FIXME: definitely wrong
         } else {
-            sum = v1 - v2 - borrow_in;
-            if (sum > 0xFF) {
-                CLR_FLAG(C_FLAG);   // FIXME: definitely wrong
-            } else {
-                SET_FLAG(C_FLAG);
-            }
+            set_flag(C_FLAG);
         }
-        sum &= 0xFF;
-        cpu_state.A.AL = sum;
-        change_nzflag(sum, FALSE);
-        change_vflag(v1, v2, sum, FALSE);
     }
+    sum &= 0xFF;
+    cpu.reg.A = sum;
+    change_nzflag(sum, FALSE);
+    change_vflag(v1, v2, sum, FALSE);
 }
 
 
-uint8_t shift_left8 (cpu_context_t *cpu, uint8_t val)
+uint8_t shift_left8 (uint8_t val)
 {
     if ((val & 0x80) == 0) {
-        clr_flag(cpu, C_FLAG);
+        clr_flag(C_FLAG);
     } else {
-        set_flag(cpu, C_FLAG);
+        set_flag(C_FLAG);
     }
     val = val << 1;
-    change_nzflag(cpu, val, FALSE);
+    change_nzflag(val, FALSE);
     return val;
 }
 
-uint16_t shift_left16 (cpu_context_t *cpu, uint16_t val)
+uint16_t shift_left16 (uint16_t val)
 {
     if ((val & 0x8000) == 0) {
-        clr_flag(cpu, C_FLAG);
+        clr_flag(C_FLAG);
     } else {
-        set_flag(cpu, C_FLAG);
+        set_flag(C_FLAG);
     }
     val = val << 1;
-    change_nzflag(cpu, val, TRUE);
+    change_nzflag(val, TRUE);
     return val;
 }
 
-uint16_t shift_right16 (cpu_context_t *cpu, uint16_t val)
+uint16_t shift_right16 (uint16_t val)
 {
     if ((val & 1) == 0) {
-        clr_flag(cpu, C_FLAG);
+        clr_flag(C_FLAG);
     } else {
-        set_flag(cpu, C_FLAG);
+        set_flag(C_FLAG);
     }
     val = val >> 1;
-    change_nzflag(cpu, val, TRUE);
+    change_nzflag(val, TRUE);
     return val;
 }
 
-uint16_t rotate_left16 (cpu_context_t *cpu, uint16_t val)
+uint16_t rotate_left16 (uint16_t val)
 {
     uint16_t prev;
 
-    prev = GET_FLAG(C_FLAG);
+    prev = get_flag(C_FLAG);
 
     if ((val & 0x8000) == 0) {
-        clr_flag(cpu, C_FLAG);
+        clr_flag(C_FLAG);
     } else {
-        set_flag(cpu, C_FLAG);
+        set_flag(C_FLAG);
     }
     val = val << 1;
     val |= (prev & 0x1);
-    change_nzflag(cpu, val, TRUE);
+    change_nzflag(val, TRUE);
     return val;
 }
 
-uint16_t rotate_left8 (cpu_context_t *cpu, uint8_t val)
+uint16_t rotate_left8 (uint8_t val)
 {
     uint8_t prev;
 
-    prev = get_flag(cpu, C_FLAG);
+    prev = get_flag(C_FLAG);
 
     if ((val & 0x80) == 0) {
-        clr_flag(cpu, C_FLAG);
+        clr_flag(C_FLAG);
     } else {
-        set_flag(cpu, C_FLAG);
+        set_flag(C_FLAG);
     }
     val = val << 1;
     val |= (prev & 0x1);
-    change_nzflag(cpu, val, TRUE);
+    change_nzflag(val, TRUE);
     return val;
 }
 
-uint16_t shift_right8 (cpu_context_t *cpu, uint8_t val)
+uint16_t shift_right8 (uint8_t val)
 {
-    if ((val & 0x80) == 0) {
-        clr_flag(cpu, C_FLAG);
+    if ((val & 0x01) == 0) {
+        clr_flag(C_FLAG);
     } else {
-        set_flag(cpu, C_FLAG);
+        set_flag(C_FLAG);
     }
-    val = val << 1;
-    change_nzflag(cpu, val, FALSE);
+    val = val >> 1;
+    change_nzflag(val, FALSE);
     return val;
 }
 
-uint16_t rotate_right16 (cpu_context_t *cpu, uint16_t val)
+uint16_t rotate_right16 (uint16_t val)
 {
     uint16_t prev;
 
-    prev = get_flag(cpu, C_FLAG);
+    prev = get_flag(C_FLAG);
 
     if ((val & 1) == 0) {
-        clr_flag(cpu, C_FLAG);
+        clr_flag(C_FLAG);
     } else {
-        set_flag(cpu, C_FLAG);
+        set_flag(C_FLAG);
     }
     val = val >> 1;
     val |= (prev << 15);
-    change_nzflag(cpu, val, TRUE);
+    change_nzflag(val, TRUE);
     return val;
 }
 
-uint16_t rotate_right8 (cpu_context_t *cpu, uint8_t val)
+uint16_t rotate_right8 (uint8_t val)
 {
     uint8_t prev;
 
-    prev = get_flag(cpu, C_FLAG);
+    prev = get_flag(C_FLAG);
 
     if ((val & 1) == 0) {
-        clr_flag(cpu, C_FLAG);
+        clr_flag(C_FLAG);
     } else {
-        set_flag(cpu, C_FLAG);
+        set_flag(C_FLAG);
     }
     val = val >> 1;
     val |= (prev << 7);
-    change_nzflag(cpu, val, FALSE);
+    change_nzflag(val, FALSE);
     return val;
 }
 
@@ -1249,82 +1096,46 @@ uint16_t rotate_right8 (cpu_context_t *cpu, uint8_t val)
 void inc (void)
 {
     address_mode_t address_mode;
-    uint16_t op;
     uint8_t op_l;
 
-    address_mode = get_ir_addr_mode();
+    address_mode = get_addr_mode();
     if (address_mode == OP_A) {
         // Accumulator source/destination
-        if (GET_MSIZE() == 0) {
-            op = cpu_state.A.C;
-            ++op;
-            change_nzflag(op, TRUE);
-            cpu_state.A.C = op;
-        } else {
-            op_l = cpu_state.A.AL;
-            ++op_l;
-            change_nzflag(op_l, FALSE);
-            cpu_state.A.AL = op_l;
-        }
+        op_l = cpu.reg.A;
+        ++op_l;
+        change_nzflag(op_l, FALSE);
+        cpu.reg.A = op_l;
     } else {
         // Memory source/destination
-        if (GET_MSIZE() == 0) {
-            load_temp16();
-            op = cpu_dynamic_metadata.TEMP;
-            ++op;
-            cpu_dynamic_metadata.TEMP = op;
-            change_nzflag(op, TRUE);
-            store_temp16();
-        } else {
-            load_temp8();
-            op_l = (cpu_dynamic_metadata.TEMP & 0xFF);
-            ++op_l;
-            cpu_dynamic_metadata.TEMP = op_l & 0xFF;
-            change_nzflag(op_l, FALSE);
-            store_temp8();  // Put it back into memory
-        }
-
+        load_temp8();
+        op_l = (cpu.meta.TEMP & 0xFF);
+        ++op_l;
+        cpu.meta.TEMP = op_l & 0xFF;
+        change_nzflag(op_l, FALSE);
+        store_temp8();  // Put it back into memory
     }
 }
 
 void dec (void)
 {
     address_mode_t address_mode;
-    uint16_t op;
     uint8_t op_l;
 
-    address_mode = get_ir_addr_mode();
+    address_mode = get_addr_mode();
     if (address_mode == OP_A) {
         // Accumulator source/destination
-        if (GET_MSIZE() == 0) {
-            op = cpu_state.A.C;
-            op--;
-            change_nzflag(op, TRUE);
-            cpu_state.A.C = op;
-        } else {
-            op_l = cpu_state.A.AL;
-            op_l--;
-            change_nzflag(op_l, FALSE);
-            cpu_state.A.AL = op_l;
-        }
+        op_l = cpu.reg.A;
+        op_l--;
+        change_nzflag(op_l, FALSE);
+        cpu.reg.A = op_l;
     } else {
         // Memory source/destination
-        if (GET_MSIZE() == 0) {
-            load_temp16();
-            op = cpu_dynamic_metadata.TEMP;
-            op--;
-            change_nzflag(op, TRUE);
-            cpu_dynamic_metadata.TEMP = op;
-            store_temp16();
-        } else {
-            load_temp8();
-            op_l = (cpu_dynamic_metadata.TEMP & 0xFF);
-            op_l--;
-            change_nzflag(op_l, FALSE);
-            cpu_dynamic_metadata.TEMP = op_l & 0xFF;
-            store_temp8();  // Put it back into memory
-        }
-
+        load_temp8();
+        op_l = (cpu.meta.TEMP & 0xFF);
+        op_l--;
+        change_nzflag(op_l, FALSE);
+        cpu.meta.TEMP = op_l & 0xFF;
+        store_temp8();  // Put it back into memory
     }
 }
 
@@ -1332,122 +1143,69 @@ void dec (void)
 void lsr (void)
 {
     address_mode_t address_mode;
-    uint16_t op;
     uint8_t op_l;
 
-    address_mode = get_ir_addr_mode();
+    address_mode = get_addr_mode();
     if (address_mode == OP_A) {
         // Accumulator source/destination
-        if (GET_MSIZE() == 0) {
-            op = cpu_state.A.C;
-            op = shift_right16(op);
-            cpu_state.A.C = op;
-            change_nzflag(op, TRUE);
-        } else {
-            op_l = cpu_state.A.AL;
-            op_l = shift_right8(op_l);
-            cpu_state.A.AL = op_l;
-            change_nzflag(op_l, FALSE);
-        }
+        op_l = cpu.reg.A;
+        op_l = shift_right8(op_l);
+        cpu.reg.A = op_l;
+        change_nzflag(op_l, FALSE);
     } else {
         // Memory source/destination
-        if (GET_MSIZE() == 0) {
-            load_temp16();
-            op = cpu_dynamic_metadata.TEMP;
-            op = shift_right16(op);
-            change_nzflag(op, TRUE);
-            cpu_dynamic_metadata.TEMP = op;
-            store_temp16();
-        } else {
-            load_temp8();
-            op_l = (cpu_dynamic_metadata.TEMP & 0xFF);
-            op_l = shift_right8(op_l);
-            change_nzflag(op_l, FALSE);
-            cpu_dynamic_metadata.TEMP = op_l & 0xFF;
-            store_temp8();  // Put it back into memory
-        }
-
+        load_temp8();
+        op_l = (cpu.meta.TEMP & 0xFF);
+        op_l = shift_right8(op_l);
+        change_nzflag(op_l, FALSE);
+        cpu.meta.TEMP = op_l & 0xFF;
+        store_temp8();  // Put it back into memory
     }
 }
 
 void asl (void)
 {
     address_mode_t address_mode;
-    uint16_t op;
     uint8_t op_l;
 
-    address_mode = get_ir_addr_mode();
+    address_mode = get_addr_mode();
     if (address_mode == OP_A) {
         // Accumulator source/destination
-        if (GET_MSIZE() == 0) {
-            op = cpu_state.A.C;
-            op = shift_left16(op);
-            change_nzflag(op, TRUE);
-            cpu_state.A.C = op;
-        } else {
-            op_l = cpu_state.A.AL;
-            op_l = shift_left8(op_l);
-            change_nzflag(op_l, FALSE);
-            cpu_state.A.AL = op_l;
-        }
+        op_l = cpu.reg.A;
+        op_l = shift_left8(op_l);
+        change_nzflag(op_l, FALSE);
+        cpu.reg.A = op_l;
     } else {
         // Memory source/destination
-        if (GET_MSIZE() == 0) {
-            load_temp16();
-            op = cpu_dynamic_metadata.TEMP;
-            op = shift_left16(op);
-            cpu_dynamic_metadata.TEMP = op;
-            change_nzflag(op, TRUE);
-            store_temp16();
-        } else {
-            load_temp8();
-            op_l = (cpu_dynamic_metadata.TEMP & 0xFF);
-            op_l = shift_left8(op_l);
-            change_nzflag(op_l, FALSE);
-            cpu_dynamic_metadata.TEMP = op_l & 0xFF;
-            store_temp8();  // Put it back into memory
-        }
-
+        load_temp8();
+        op_l = (cpu.meta.TEMP & 0xFF);
+        op_l = shift_left8(op_l);
+        change_nzflag(op_l, FALSE);
+        cpu.meta.TEMP = op_l & 0xFF;
+        store_temp8();  // Put it back into memory
     }
 }
 
 void rol (void)
 {
     address_mode_t address_mode;
-    uint16_t op;
     uint8_t op_l;
 
-    address_mode = get_ir_addr_mode();
+    address_mode = get_addr_mode();
     if (address_mode == OP_A) {
         // Accumulator source/destination
-        if (GET_MSIZE() == 0) {
-            op = cpu_state.A.C;
-            op = rotate_left16(op);
-            change_nzflag(op, TRUE);
-            cpu_state.A.C = op;
-        } else {
-            op_l = cpu_state.A.AL;
-            op_l = rotate_left8(op_l);
-            change_nzflag(op_l, FALSE);
-            cpu_state.A.AL = op_l;
-        }
+        op_l = cpu.reg.A;
+        op_l = rotate_left8(op_l);
+        change_nzflag(op_l, FALSE);
+        cpu.reg.A = op_l;
     } else {
         // Memory source/destination
-        if (GET_MSIZE() == 0) {
-            load_temp16();
-            op = cpu_dynamic_metadata.TEMP;
-            op = rotate_left16(op);
-            cpu_dynamic_metadata.TEMP = op;
-            change_nzflag(op, TRUE);
-            store_temp16();
-        } else {
-            load_temp8();
-            op_l = (cpu_dynamic_metadata.TEMP & 0xFF);
-            op_l = rotate_left8(op_l);
-            change_nzflag(op_l, FALSE);
-            cpu_dynamic_metadata.TEMP = op_l & 0xFF;
-            store_temp8();  // Put it back into memory
-        }
+        load_temp8();
+        op_l = (cpu.meta.TEMP & 0xFF);
+        op_l = rotate_left8(op_l);
+        change_nzflag(op_l, FALSE);
+        cpu.meta.TEMP = op_l & 0xFF;
+        store_temp8();  // Put it back into memory
 
     }
 }
@@ -1455,41 +1213,22 @@ void rol (void)
 void ror (void)
 {
     address_mode_t address_mode;
-    uint16_t op;
     uint8_t op_l;
 
-    address_mode = get_ir_addr_mode();
+    address_mode = get_addr_mode();
     if (address_mode == OP_A) {
         // Accumulator source/destination
-        if (GET_MSIZE() == 0) {
-            op = cpu_state.A.C;
-            op = rotate_left16(op);
-            cpu_state.A.C = op;
-            change_nzflag(op, TRUE);
-        } else {
-            op_l = cpu_state.A.AL;
-            op_l = rotate_left8(op_l);
-            change_nzflag(op_l, FALSE);
-            cpu_state.A.AL = op_l;
-        }
+        op_l = cpu.reg.A;
+        op_l = rotate_left8(op_l);
+        change_nzflag(op_l, FALSE);
+        cpu.reg.A = op_l;
     } else {
-        // Memory source/destination
-        if (GET_MSIZE() == 0) {
-            load_temp16();
-            op = cpu_dynamic_metadata.TEMP;
-            op = rotate_left16(op);
-            cpu_dynamic_metadata.TEMP = op;
-            change_nzflag(op, TRUE);
-            store_temp16();
-        } else {
-            load_temp8();
-            op_l = (cpu_dynamic_metadata.TEMP & 0xFF);
-            op_l = rotate_left8(op_l);
-            cpu_dynamic_metadata.TEMP = op_l & 0xFF;
-            change_nzflag(op_l, FALSE);
-            store_temp8();  // Put it back into memory
-        }
-
+        load_temp8();
+        op_l = (cpu.meta.TEMP & 0xFF);
+        op_l = rotate_left8(op_l);
+        cpu.meta.TEMP = op_l & 0xFF;
+        change_nzflag(op_l, FALSE);
+        store_temp8();  // Put it back into memory
     }
 }
-#endif
+

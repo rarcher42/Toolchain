@@ -4,7 +4,7 @@
 ;   64tass -c ~.asm -L ~.lst --s-record [--long-address] -o ~.hex
 ; Put the above equates into an included file per peripheral or board
 
-        	.cpu    "65816"
+        	.cpu    "65c02"
 
 		.INCLUDE "cpu_symbols.inc"
 
@@ -13,12 +13,14 @@ TMP    .byte   ?
 
 * 	= 	$2000
 START 		
-        .as
-        .xs
-        LDY #125                    ; 2025
-        LDX #12                     ; December
-        LDA #25                     ; 25th
-        JSR WEKDAY                  ; Get the day of the Wek    
+        CLI
+        CLD
+        LDX #$FF
+        TXS
+        LDY #127                ; 100d + 2 digit year in 2000
+        LDX #1                  ; Month
+        LDA #1                  ; Day of month
+        JSR WEKDAY              ; Get the day of the Week in A (A=0 Sunday A=1 Monday.. A=5 Friday, A=6 Saturday)
         BRK
 
 ; This routine works for any date from 1900-03-01 to 2155-12-31.
@@ -35,9 +37,6 @@ START
 ; Output: Weekday in A (0=Sunday, 1=Monday, ..., 6=Saturday)
 
 WEKDAY:
-        .as
-        .xs
-        CLD             ; RDA: original code has a bug.  Will not work if D flag set on entry!
         CPX #3          ; Year starts in March to bypass
         BCS MARCH       ; leap year problem
         DEY             ; If Jan or Feb, decrement year

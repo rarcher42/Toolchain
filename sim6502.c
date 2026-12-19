@@ -299,20 +299,29 @@ op_tbl opcode_table[] = {
     {"SBC", NB, FETCH4,       OP_ABS_X_L,     sbc}      //$FF
 };
 
+uint8_t GET_MSIZE(void)
+{
+    return 1;   // FIXME for 65c816
+}
+
+uint8_t GET_XSIZE(void)
+{
+    return 1;   // FIXME for 65c816
+}
 
 char *get_mnemonic (uint8_t op)
 {
     return opcode_table[op].ops;
 }
 
+address_mode_t get_addr_mode (void)
+{
+    return opcode_table[cpu.meta.ir[0]].adm;
+}
+
 uint8_t fetch_len(uint8_t op)
 {
     return opcode_table[op].size & 0x3;    // Ignore M and X flags for now; 8 bit modes
-}
-
-address_mode_t get_addr_mode (uint8_t op)
-{
-    return opcode_table[op].adm;
 }
 
 void set_flag (uint8_t flag)
@@ -357,18 +366,136 @@ void dump_registers (void)
     if (f & C_FLAG)
         flagstr[7] = 'C';
 
-    printf("PC=$%04X A=$%02X X=$%02X Y=$%02X SP=$01%02X P=%s\n", cpu.reg.PC, cpu.reg.A, cpu.reg.X, cpu.reg.Y, cpu.reg.S, flagstr);
+    printf("PC=%04X A=%02X X=%02X Y=%02X SP=01%02X P=%s\n", cpu.reg.PC, cpu.reg.A, cpu.reg.X, cpu.reg.Y, cpu.reg.S, flagstr);
 }
 
+void print_ir_disasm (void)
+{
+    uint8_t opcode;
+    address_mode_t addr_mode;
+    unsigned int param;
+    int i, ml;
+    int offset;
+    char more[16];
+    char outline[20];
+
+
+    opcode = cpu.meta.ir[0];
+    addr_mode = cpu.meta.adm;
+
+    strncpy(outline, opcode_table[opcode].ops, 4);
+    strcat(outline, " ");
+    if (cpu.meta.oplen > 2) {
+        param = (cpu.meta.ir[2] << 8) | (cpu.meta.ir[1]);
+    } else if (cpu.meta.oplen == 2) {
+        param = cpu.meta.ir[1] & 0xFF;
+    } else {
+        param = 0;
+    }
+
+    switch (addr_mode)
+    {
+        case OP_NONE:
+            more[0] = 0;
+            break;
+
+        case OP_IMM:
+            if (cpu.meta.oplen > 2) {
+                sprintf(more, "#$%04X", param);
+            } else {
+                sprintf(more, "#$%02X", param);
+            }
+            break;
+
+        case OP_ZP:
+            sprintf(more, "$%02X", param);
+            break;
+
+        case OP_ZP_X:
+            sprintf(more, "$%02X,X", param);
+            break;
+
+        case OP_ZP_Y:// ldX stX
+            sprintf(more, "$%02X,Y", param);
+            break;
+
+        case OP_ABS:
+            if (cpu.meta.oplen > 2) {
+                sprintf(more, "$%04X", param);
+            } else {
+                sprintf(more, "$%02X", param);
+            }
+            break;
+
+        case OP_ABS_X:
+            if (cpu.meta.oplen > 2) {
+                sprintf(more, "$%04X,X", param);
+            } else {
+                sprintf(more, "$%02X,X", param);
+            }
+            break;
+
+        case OP_ABS_Y:
+            if (cpu.meta.oplen > 2) {
+                sprintf(more, "$%04X,Y", param);
+            } else {
+                sprintf(more, "$%02X,Y", param);
+            }
+            break;
+
+        case OP_ZP_XI:
+            sprintf(more, "($%02X,X)", param);
+            break;
+
+        case OP_ZP_IY:
+            sprintf(more, "($%02X),Y", param);
+            break;
+
+        case OP_REL:
+            // printf("OP_REL(offset=%02X, PC=%04X)", param, cpu.reg.PC);
+            if (param > 0x7F) {
+                offset = (255 - param + 1);
+                param = cpu.reg.PC + offset - 6;
+            } else {
+                offset = param;
+                param = cpu.reg.PC + offset + 2;
+            }
+            sprintf(more, "$%04X", param);
+            break;
+
+        case OP_ABS_IND:
+            sprintf(more, "$%04X", param);
+            break;
+
+        default:
+            more[0] = 0;
+            break;
+    }
+    strcat(outline, more);
+    ml = strlen(outline);
+    if (ml < 20) {
+        for (i = ml; i < 20; i++) {
+            strcat(outline, " ");
+        }
+    }
+    printf("%s", outline);
+}
+
+#define MAX_INSTRUCTION_LEN   (4) /* Maximum number of bytes in one instrucction */
 void print_ir (void)
 {
     int i;
 
-    printf("$%04X: ", cpu.reg.PC);
+    printf("%04X ", cpu.reg.PC);
     for (i = 0; i < cpu.meta.oplen; i++) {
-        printf("%02X ", cpu.meta.ir[i]);
+        printf(" %02X", cpu.meta.ir[i]);
     }
-    printf("\n");
+    if (cpu.meta.oplen < MAX_INSTRUCTION_LEN) {
+        for (i = cpu.meta.oplen; i < MAX_INSTRUCTION_LEN; i++) {
+            printf("   ");
+        }
+    }
+    printf(": ");
 }
 
 void fetch (void)
@@ -383,7 +510,7 @@ void fetch (void)
     for (i = 0; i < cpu.meta.oplen; i++) {
         cpu.meta.ir[i] = mem[ip + i];
     }
-    print_ir();
+    cpu.meta.adm = get_addr_mode();   // Depends on cpu.meta.ir[0] already valid
 }
 
 uint32_t get_EA (void)
@@ -394,7 +521,7 @@ uint32_t get_EA (void)
     uint8_t y, h, l;
     uint8_t offset;
 
-    addr_mode = get_addr_mode(cpu.meta.ir[0]);
+    addr_mode = get_addr_mode();
     extra_cycles = 0;
     switch (addr_mode)
     {
@@ -451,12 +578,13 @@ uint32_t get_EA (void)
             break;
 
         case OP_REL:
-            ea = cpu.reg.PC;   /* Start with */
+            ea = cpu.reg.PC;   /* Start with first byte of current instruction and index (auto-increment by 2)  */
             offset = cpu.meta.ir[1];
             if (offset > 0x7F) {
-                ea = ea - offset;   // FUBAR may need additional offset due to PC advance/no advance
+                offset = 255 - offset + 1;
+                ea = ea - offset;   // compensate for auto-advance by 2 in execute
             } else {
-                ea = ea + offset;   // FUBAR may need additional offset " "
+                ea = ea + offset;
             }
             break;
 
@@ -473,11 +601,7 @@ uint32_t get_EA (void)
     return ea;
 }
 
-void decode (void)
-{
-    // Compute the effective address from the addressing mode parameter
 
-}
 
 void execute (void)
 {
@@ -505,12 +629,77 @@ void cpu_write (uint32_t address, uint8_t val)
     }
 }
 
+void load_temp8 (void)
+{
+    uint32_t dptr;
+    uint16_t temp;
+
+    dptr = get_EA();
+    if (dptr == 0xFFFFFFFF) {
+        temp = (uint16_t) cpu.meta.ir[1];
+        cpu.meta.TEMP = temp & 0xFF;
+    } else {
+        temp = (uint16_t) cpu_read(dptr);
+        cpu.meta.TEMP = temp & 0xFF;
+    }
+}
+
+// Note: could be immediate data or may dereference the EA
+void load_temp16 (void)
+{
+    uint32_t dptr;
+    uint16_t temp;
+    uint8_t lsb, msb;
+
+    dptr = get_EA();
+    if (dptr == 0xFFFFFFFF) {
+        // Immediate mode!
+        temp = ((cpu.meta.ir[2] << 8) | cpu.meta.ir[1]) & 0xFFFF;
+        if (0)
+            printf("RD[%04X]==%02X ", dptr, temp);
+        cpu.meta.TEMP = temp;
+    } else {
+        lsb = cpu_read(dptr);
+        msb = cpu_read(dptr + 1);
+        temp = (msb << 8) | lsb;
+        if (1)
+            printf("RD[%04X]==%04X ", dptr, temp);
+        cpu.meta.TEMP = temp;
+    }
+}
+
+void store_temp16 (void)
+{
+    uint32_t dptr;
+    uint8_t lsb, msb;
+
+    dptr = get_EA();
+    lsb = cpu.meta.TEMP & 0xFF;
+    msb = (cpu.meta.TEMP >> 8) & 0xFF;
+    if (0)
+        printf("WR[%04X]<=%04X ", dptr, ((msb << 8) | lsb));
+    cpu_write(dptr, lsb);
+    cpu_write(dptr + 1, msb);
+}
+
+void store_temp8 (void)
+{
+    uint32_t dptr;
+    uint8_t lsb;
+
+    dptr = get_EA();
+    lsb = cpu.meta.TEMP & 0xFF;
+    if (0)
+        printf("WR[%04X]<=%02X ", dptr, lsb);
+    cpu_write(dptr, lsb);
+
+}
+
 
 int main (void)
 {
     uint32_t start_address;
     uint32_t end_address;
-    int i;
 
     create_computer(M6502);
 
@@ -518,12 +707,14 @@ int main (void)
     printf("\nStart address: $%08X", start_address);
     printf("\n  End address: $%08X\n", end_address);
     cpu.reg.PC = start_address;
-    dump_registers();
-    disasm(start_address, end_address);
-    for (i = 0; i < 30; i++) {
+    // disasm(start_address, end_address);
+    cpu.meta.running = TRUE;
+    while (cpu.meta.running) {
         fetch();
-        decode();
+        print_ir();
+        print_ir_disasm();
         execute();
+        dump_registers();
     }
     printf("\n\n\nCPU simulator done!\n");
 }

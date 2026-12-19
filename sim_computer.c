@@ -87,7 +87,6 @@ int load_srec (char *fn, uint32_t *start_address, uint32_t *end_address)
     fp = fopen(fn, "r");
     if (fp != NULL) {
         while (fgets(nextline, MAX_LINE, fp)) {
-            ; // printf("%s\r", nextline);
             if (nextline[0] != 'S') {
                 return -1;
             }
@@ -170,7 +169,7 @@ void disasm (uint32_t start, uint32_t end)
     vpc = start;
     while (vpc <= end) {
         fetchlen = fetch_len(mem[vpc]);
-        printf("%s  ", get_mnemonic(mem[vpc]));
+        printf("%04X %s  ", vpc, get_mnemonic(mem[vpc]));
         for (i = 0; i < fetchlen; i++) {
             printf(" %02X", mem[vpc+i]);
         }
