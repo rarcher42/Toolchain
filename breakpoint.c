@@ -47,34 +47,31 @@ BOOL add_breakpoint (uint32_t address, uint8_t perms)
 			return FALSE;
 		} else if (addr == address) {
 			bp_table[i].access = perms;		// Overwrite permissions
-			++bp_count;
 			return FALSE;
 		}
 	}
 	return TRUE;	// No breakpoint was set (probably table is full
 }
 
-static void consolidate_breakpoint (void)
+static void consolidate_breakpoint(void)
 {
-	int hi, empty;
-	
-	if (bp_count > 0) {
-		for (empty = 0; empty < MAX_BREAKPOINTS; empty++) {
-			if (bp_table[empty].address == NULL_PTR) {
-				for (hi = empty+1; hi < MAX_BREAKPOINTS; hi++) {
-					if (bp_table[hi].address != NULL_PTR) {
-						// Move it down to earliest empty slot
-						bp_table[empty].address = bp_table[hi].address;
-						bp_table[empty].access = bp_table[hi].access;
-						bp_table[hi].address = NULL_PTR;
-						bp_table[hi].access = 0;
-					}
-				}
+	int src, dst = 0;
+
+	for (src = 0; src < MAX_BREAKPOINTS; src++) {
+		if (bp_table[src].address != NULL_PTR) {
+			if (src != dst) {
+				bp_table[dst] = bp_table[src];
 			}
+			dst++;
 		}
 	}
-}
 
+	// Clear remaining slots
+	for (; dst < MAX_BREAKPOINTS; dst++) {
+		bp_table[dst].address = NULL_PTR;
+		bp_table[dst].access = 0;
+	}
+}
 uint8_t is_breakpoint (uint32_t address)
 {
 	int i;

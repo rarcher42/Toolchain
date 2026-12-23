@@ -372,9 +372,7 @@ void bcs (void)
 
 void bcc (void)
 {
-    uint16_t temp;
     if (get_flag(C_FLAG) == 0) {
-        temp = get_EA();
         cpu.reg.PC = get_EA();
     }
 }

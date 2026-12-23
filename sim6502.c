@@ -12,9 +12,11 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdbool.h>
 #include "sim6502.h"
 #include "sim_opcodes.h"
 #include "sim_computer.h"
+#include "cli.h"
 
 cpu_context_t cpu;  // For now, just a global variable containing reg and meta fields
 uint8_t mem[MEMORY_SIZE];
@@ -695,11 +697,16 @@ void store_temp8 (void)
 
 }
 
-
 int main (void)
 {
     uint32_t start_address;
     uint32_t end_address;
+    bool terminate = false;
+
+    while (terminate == false) {
+        terminate = do_next_command(line);
+    }
+    exit(0);
 
     create_computer(M6502);
 
