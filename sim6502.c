@@ -17,6 +17,7 @@
 #include "sim_opcodes.h"
 #include "sim_computer.h"
 #include "cli.h"
+#include "breakpoint.h"
 
 cpu_context_t cpu;  // For now, just a global variable containing reg and meta fields
 uint8_t mem[MEMORY_SIZE];
@@ -517,14 +518,14 @@ void fetch (void)
 
 uint32_t get_EA (void)
 {
-    uint8_t extra_cycles;
+    // uint8_t extra_cycles;
     address_mode_t addr_mode;
     uint32_t ea = 0x0;
     uint8_t y, h, l;
     uint8_t offset;
 
     addr_mode = get_addr_mode();
-    extra_cycles = 0;
+    // extra_cycles = 0;
     switch (addr_mode)
     {
         case OP_IMM:
@@ -551,14 +552,14 @@ uint32_t get_EA (void)
         case OP_ABS_X:
             ea = (uint32_t) (((cpu.meta.ir[2] << 8) | cpu.meta.ir[1]) + cpu.reg.X) & 0xFFFF;
             if (((ea >> 8) & 0xFF) != (cpu.meta.ir[2])) {
-                extra_cycles = 1;   // Page crossing cycle
+                // extra_cycles = 1;   // Page crossing cycle
             }
             break;
 
         case OP_ABS_Y:
             ea = (uint32_t) (((cpu.meta.ir[2] << 8) | cpu.meta.ir[1]) + cpu.reg.Y) & 0xFFFF;
             if (((ea >> 8) & 0xFF) != (cpu.meta.ir[2])) {
-                extra_cycles = 1;   // Page crossing cycle
+                // extra_cycles = 1;   // Page crossing cycle
             }
             break;
 
@@ -575,7 +576,7 @@ uint32_t get_EA (void)
             h = mem[(y+1) & 0xFF];
             ea = ((h << 8) | l) + cpu.reg.Y;
             if (((ea >> 8) & 0xFF) != h) {
-                extra_cycles = 1;   // Page crossing cycle
+                // extra_cycles = 1;   // Page crossing cycle
             }
             break;
 
@@ -699,29 +700,14 @@ void store_temp8 (void)
 
 int main (void)
 {
-    uint32_t start_address;
-    uint32_t end_address;
-    bool terminate = false;
-
-    while (terminate == false) {
-        terminate = do_next_command(line);
-    }
-    exit(0);
+    bool running;
 
     create_computer(M6502);
+    init_breakpoints();
+    do {
+        running = do_next_command(line);
+    } while (running);
 
-    load_srec("dow.s28", &start_address, &end_address);
-    printf("\nStart address: $%08X", start_address);
-    printf("\n  End address: $%08X\n", end_address);
-    cpu.reg.PC = start_address;
-    // disasm(start_address, end_address);
-    cpu.meta.running = TRUE;
-    while (cpu.meta.running) {
-        fetch();
-        print_ir();
-        print_ir_disasm();
-        execute();
-        dump_registers();
-    }
     printf("\n\n\nCPU simulator done!\n");
+    exit(0);
 }

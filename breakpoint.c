@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <stdint.h>
+#include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -32,7 +33,7 @@ void init_breakpoints (void)
 // move allocated blocks to the front of the list without fragmented
 // erased breakpoints to wade through.  For now, we have to search
 // the entire list.
-BOOL add_breakpoint (uint32_t address, uint8_t perms)
+bool add_breakpoint (uint32_t address, uint8_t perms)
 {
 	uint32_t addr;
 	int i;
@@ -44,13 +45,13 @@ BOOL add_breakpoint (uint32_t address, uint8_t perms)
 			bp_table[i].address = address;
 			bp_table[i].access = perms;
 			++bp_count;
-			return FALSE;
+			return true;
 		} else if (addr == address) {
 			bp_table[i].access = perms;		// Overwrite permissions
-			return FALSE;
+			return true;
 		}
 	}
-	return TRUE;	// No breakpoint was set (probably table is full
+	return false;	// No breakpoint was set (probably table is full
 }
 
 static void consolidate_breakpoint(void)
@@ -91,7 +92,7 @@ void print_bp (uint32_t address)
 	printf("Address: $%08X rwx=%d\n", address, perms);
 }
 
-BOOL delete_breakpoint (uint32_t address)
+bool delete_breakpoint (uint32_t address)
 {
 	int i;
 	
@@ -101,10 +102,10 @@ BOOL delete_breakpoint (uint32_t address)
 			bp_table[i].access = 0;
 			--bp_count;
 			consolidate_breakpoint();
-			return FALSE;
+			return true;
 		}
 	}
-	return TRUE;
+	return false;
 }
 
 void print_breakpoints(void)

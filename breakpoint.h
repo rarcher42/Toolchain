@@ -11,8 +11,8 @@ typedef struct {
 
 
 void init_breakpoints(void);
-BOOL add_breakpoint(uint32_t address, uint8_t perms);
+bool add_breakpoint(uint32_t address, uint8_t perms);
 uint8_t is_breakpoint (uint32_t address);
 void print_bp(uint32_t address);
-BOOL delete_breakpoint(uint32_t address);
+bool delete_breakpoint(uint32_t address);
 void print_breakpoints(void);
