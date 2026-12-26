@@ -36,6 +36,7 @@ static char *uppercase(char *str)
     return str;
 }
 
+// FIXME: moveme to sim6502.c
 void run_one (void)
 {
     fetch();
@@ -45,7 +46,7 @@ void run_one (void)
     dump_registers();
 }
 
-
+// FIXME: refactor to separate the command processing from the execute portion
 bool cmd_go (void)
 {
     uint32_t addr;

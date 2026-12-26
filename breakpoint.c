@@ -14,6 +14,10 @@ breakpoint_t bp_table[MAX_BREAKPOINTS];
 uint8_t bp_count = 0;	// Revisit if MAX_BREAKPOINTS increases
 
 
+uint8_t get_breakpoint_count (void)
+{
+	return bp_count;
+}
 
 // Note, a linear search of the entire array is an initial
 // implementation.  So many features to add, so we'll just
@@ -79,7 +83,7 @@ uint8_t is_breakpoint (uint32_t address)
 	
 	for (i = 0; i < bp_count; i++) {
 		if (bp_table[i].address == address) 
-			return bp_table[i].access;	// Return RWX flags for breakpt.
+			return bp_table[i].access;	// Return RWX flags for breakpt. Never zero (would mean no breakpoint active anyhow)
 	}
 	return 0;	// No match <==> no breakpoint case
 }

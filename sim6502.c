@@ -608,6 +608,12 @@ uint32_t get_EA (void)
 
 void execute (void)
 {
+    if (get_breakpoint_count() > 0) {
+        if (is_breakpoint(cpu.reg.PC)) {
+            cpu.meta.running = FALSE;   // Stop running
+            return;
+        }
+    }
     opcode_table[cpu.meta.ir[0]].do_op();
     cpu.reg.PC += cpu.meta.oplen;
 }

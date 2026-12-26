@@ -16,3 +16,4 @@ uint8_t is_breakpoint (uint32_t address);
 void print_bp(uint32_t address);
 bool delete_breakpoint(uint32_t address);
 void print_breakpoints(void);
+uint8_t get_breakpoint_count(void);
